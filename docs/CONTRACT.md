@@ -36,7 +36,9 @@ structure reference. Test mods: Seafaring, Epic Dungeons, ATi Structures, Grim K
 - Fabric, mod off against mod on: 0 differences in 51 starts and 2018 references.
 - In the runs with the mod on, every candidate start of the square is also computed ahead. So the world gets starts both as
   computed by the chunk worker and as copies of starts computed ahead.
-- Checked on Minecraft 26.3 only: with C2ME (NeoForge) and with Repurposed Structures, 0 differences.
+- With C2ME (0.4.2-alpha.0.118 on NeoForge, 0.4.2-alpha.0.175 on Fabric; checked 2026-12-24), mod off against mod on: 0 differences on
+  both loaders. C2ME with the mod on also gives the same starts as no C2ME with the mod off.
+- Checked on Minecraft 26.3 only: with Repurposed Structures, 0 differences.
 - Checked on Minecraft 26.3 only: with UltraTerraForged and its world preset, mod off against mod off: 0 differences; mod off against
   mod on: 0 differences.
   UltraTerraForged's terrain answers heights differently off its own threads, so on its worlds the mod computes no starts
@@ -68,8 +70,7 @@ builder fills the cache in the background on spare CPU, so they are paid once.
 
 ## Not verified yet
 
-- C2ME and UltraTerraForged on 26.4.1.
+- UltraTerraForged on 26.4.1.
 - Speed on 26.4.1.
-- C2ME on Fabric.
 - Pool elements with a `corner_constraint` (new in 26.4) that uses a mod's own density function. Vanilla has none.
 - The height cache on generators other than vanilla's noise generator. None is on the allow list.
