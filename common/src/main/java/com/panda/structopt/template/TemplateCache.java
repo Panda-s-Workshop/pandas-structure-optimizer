@@ -178,16 +178,12 @@ public final class TemplateCache {
         }
         CompoundTag cached = cache.read(key);
         if (cached != null) {
-            StructureTemplate template = new StructureTemplate();
-            template.load(access.structopt$blockLookup(), cached);
-            return Optional.of(template);
+            return Optional.of(StructureTemplate.load(access.structopt$blockLookup(), cached));
         }
         boolean[] shared = new boolean[1];
         Result result = cache.flight.run(key, () -> cache.upgrade(key, id, bytes, access, Asker.GAME), shared);
         if (!shared[0]) return Optional.of(result.template());
-        StructureTemplate template = new StructureTemplate();
-        template.load(access.structopt$blockLookup(), result.fixed().copy());
-        return Optional.of(template);
+        return Optional.of(StructureTemplate.load(access.structopt$blockLookup(), result.fixed().copy()));
     }
 
     /**
@@ -231,8 +227,7 @@ public final class TemplateCache {
             CompoundTag tag = read(key);
             StructureTemplate template;
             if (tag != null) {
-                template = new StructureTemplate();
-                template.load(access.structopt$blockLookup(), tag);
+                template = StructureTemplate.load(access.structopt$blockLookup(), tag);
             } else {
                 boolean[] shared = new boolean[1];
                 Result result = flight.run(key, () -> upgrade(key, id, bytes, access, Asker.AHEAD), shared);

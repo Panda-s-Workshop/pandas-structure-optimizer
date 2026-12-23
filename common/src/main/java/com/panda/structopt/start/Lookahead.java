@@ -59,7 +59,7 @@ import org.jspecify.annotations.Nullable;
  * tick; the rest wait for the next tick.
  * <p>
  * Candidates go to the mod's own low-priority threads, nearest first. There the set loop runs exactly as vanilla's
- * ({@code ChunkGenerator.createStructures}): the single structure, or weighted picks with {@code setLargeFeatureSeed} and a retry
+ * ({@code StructureSet.tryGenerateStartInChunk}): the single structure, or weighted picks with {@code setLargeFeatureSeed} and a retry
  * after each failure. Every attempt goes through the shared start results (3.4), which is the only way a result reaches the world:
  * when the chunk worker asks. The chunk system itself is never touched: no tickets, no scheduling.
  */
@@ -309,7 +309,7 @@ public final class Lookahead {
         public void run() {
             try {
                 if (instance != Lookahead.this || server.isStopped()) return;
-                if (checkDisk && savedWithStarts()) return;
+                if (checkDisk && savedWithStarts(level, pos)) return;
                 if (templatesOnly) {
                     prefetchSet(level, set, pos);
                 } else {
@@ -321,17 +321,19 @@ public final class Lookahead {
                 queued.decrementAndGet();
             }
         }
-
-        private boolean savedWithStarts() {
-            CollectFields fields = new CollectFields(new FieldSelector(StringTag.TYPE, "Status"));
-            level.getChunkSource().chunkMap.chunkScanner().scanChunk(pos, fields).join();
-            if (!(fields.getResult() instanceof CompoundTag tag)) return false;
-            String status = tag.getStringOr("Status", "");
-            return !status.isEmpty() && ChunkStatus.byName(status).isOrAfter(ChunkStatus.STRUCTURE_STARTS);
-        }
     }
 
-    /** Vanilla's per-set loop of {@code createStructures}, through the shared start results. */
+    /** Whether the chunk is on disk with its structure starts done (waits for the read). */
+    public static boolean savedWithStarts(ServerLevel level, ChunkPos pos) {
+        // chunks saved before 26.4 name the field "Status"
+        CollectFields fields = new CollectFields(new FieldSelector(StringTag.TYPE, "status"), new FieldSelector(StringTag.TYPE, "Status"));
+        level.getChunkSource().chunkMap.chunkScanner().scanChunk(pos, fields).join();
+        if (!(fields.getResult() instanceof CompoundTag tag)) return false;
+        String status = tag.getStringOr("status", tag.getStringOr("Status", ""));
+        return !status.isEmpty() && ChunkStatus.byName(status).isOrAfter(ChunkStatus.STRUCTURE_STARTS);
+    }
+
+    /** Vanilla's loop of {@code StructureSet.tryGenerateStartInChunk}, through the shared start results. */
     void computeSet(ServerLevel level, Holder<StructureSet> set, ChunkPos pos) {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
@@ -374,9 +376,9 @@ public final class Lookahead {
         Holder<Structure> holder = selected.structure();
         if (Coordinator.blocks(level.dimension(), holder, pos)) return false;
         Structure structure = holder.value();
-        return StartCache.ahead(holder, level.dimension(), level.registryAccess(), generator, randomState, templates, seed, pos, level,
+        return StartCache.ahead(holder, level.dimension(), generator, randomState, templates, seed, pos, level,
                 () -> structure.generate(holder, level.dimension(), level.registryAccess(), generator, generator.getBiomeSource(), sampler,
-                        randomState, templates, seed, pos, 0, level, structure.biomes()::contains));
+                        randomState, templates, seed, pos, level, structure.biomes()::contains));
     }
 
     /**

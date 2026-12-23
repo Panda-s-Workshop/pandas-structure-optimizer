@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/Panda-s-Workshop/pandas-structure-optimizer/actions/workflows/build.yml/badge.svg)](https://github.com/Panda-s-Workshop/pandas-structure-optimizer/actions/workflows/build.yml)
 
-A Minecraft 26.3 mod for NeoForge (26.3.0.89) and Fabric (Fabric API 0.161.0), Java 25. It runs on the server, which
+A Minecraft 26.4.1 mod for NeoForge (26.4.1.5-beta) and Fabric (Fabric API 0.170.1), Java 25. It runs on the server, which
 in single player is the game itself; players joining a server don't need it.
 Download it from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/pandas-structure-optimizer) or from the
 [GitHub releases](https://github.com/Panda-s-Workshop/pandas-structure-optimizer/releases). Modpack makers: use the

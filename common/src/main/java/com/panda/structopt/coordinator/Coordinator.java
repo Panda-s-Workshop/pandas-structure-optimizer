@@ -21,7 +21,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -157,7 +157,7 @@ public final class Coordinator {
         List<CoordinatorRules.Candidate> out = new ArrayList<>();
         ChunkGeneratorStructureState state = sets.state;
         ChunkGenerator generator = sets.generator;
-        BiomeResolver biomes = null;
+        NoiseBiomeResolver biomes = null;
         int maxMin = 0;
         for (int v : config.coordinatorMinDistances.values()) maxMin = Math.max(maxMin, v);
         for (SetInfo other : sets.sets) {
@@ -191,7 +191,7 @@ public final class Coordinator {
     }
 
     /** The candidate counts when one of its set's structures accepts the biome at the chunk centre, at sea level. */
-    private static boolean liveAt(SetInfo set, ChunkPos p, BiomeResolver biomes, ChunkGenerator generator) {
+    private static boolean liveAt(SetInfo set, ChunkPos p, NoiseBiomeResolver biomes, ChunkGenerator generator) {
         Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(p.getMiddleBlockX()), QuartPos.fromBlock(generator.getSeaLevel()),
                 QuartPos.fromBlock(p.getMiddleBlockZ()));
         for (StructureSet.StructureSelectionEntry e : set.set.value().structures())
@@ -286,7 +286,7 @@ public final class Coordinator {
         /** Live candidates in the square that the coordinator lets through, and the count it dropped. */
         public List<CoordinatorRules.Candidate> allowedIn(int minX, int minZ, int size, int[] dropped) {
             List<CoordinatorRules.Candidate> out = new ArrayList<>();
-            BiomeResolver biomes = sets.generator.getBiomeSource().createUncachedResolver(sets.state.randomState());
+            NoiseBiomeResolver biomes = sets.generator.getBiomeSource().createUncachedResolver(sets.state.randomState());
             for (SetInfo s : sets.sets) {
                 if (!(s.set.value().placement() instanceof RandomSpreadStructurePlacement spread) || spread.spacing() <= 0) continue;
                 int sp = spread.spacing();

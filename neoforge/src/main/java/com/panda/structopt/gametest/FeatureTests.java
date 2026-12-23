@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
@@ -61,6 +62,7 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -252,11 +254,11 @@ final class FeatureTests {
         var randomState = level.getChunkSource().randomState();
         var templates = level.getServer().getStructureTemplateManager();
         long seed = level.getSeed();
-        StructureStart a = StartCache.generate(holder, level.dimension(), registries, gen, randomState, templates, seed, pos, 0, level, () -> {
+        StructureStart a = StartCache.generate(holder, level.dimension(), gen, randomState, templates, seed, pos, level, () -> {
             computed.incrementAndGet();
             return made;
         });
-        StructureStart b = StartCache.generate(holder, level.dimension(), registries, gen, randomState, templates, seed, pos, 0, level, () -> {
+        StructureStart b = StartCache.generate(holder, level.dimension(), gen, randomState, templates, seed, pos, level, () -> {
             computed.incrementAndGet();
             return made;
         });
@@ -266,16 +268,16 @@ final class FeatureTests {
         StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
         if (!a.createTag(context, pos).equals(b.createTag(context, pos))) helper.fail("the copy's NBT differs");
         b.addReference();
-        StructureStart c = StartCache.generate(holder, level.dimension(), registries, gen, randomState, templates, seed, pos, 0, level, () -> made);
+        StructureStart c = StartCache.generate(holder, level.dimension(), gen, randomState, templates, seed, pos, level, () -> made);
         if (c.getReferences() != 0 || a.getReferences() != 0) helper.fail("a reference added to one copy reached another");
         ChunkPos empty = new ChunkPos(900_011, 900_013);
         AtomicInteger failures = new AtomicInteger();
         for (int i = 0; i < 2; i++) {
-            StructureStart f = StartCache.generate(holder, level.dimension(), registries, gen, randomState, templates, seed, empty, 0, level, () -> {
+            StructureStart f = StartCache.generate(holder, level.dimension(), gen, randomState, templates, seed, empty, level, () -> {
                 failures.incrementAndGet();
-                return StructureStart.INVALID_START;
+                return null;
             });
-            if (f.isValid()) helper.fail("a kept failure came back valid");
+            if (f != null) helper.fail("a kept failure came back as a start");
         }
         if (failures.get() != 1) helper.fail("a failure was computed " + failures.get() + " times");
         helper.succeed();
@@ -290,8 +292,8 @@ final class FeatureTests {
         var biomes = MultiNoiseBiomeSource.createFromPreset(registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
                 .getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
         NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomes, settings);
-        RandomState randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), 20261105L, settings.value());
         LevelHeightAccessor height = LevelHeightAccessor.create(-64, 384);
+        RandomState randomState = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), 20261105L, generator, height);
         Heightmap.Types[] types = Heightmap.Types.values();
         Random random = new Random(1234);
         long hits = Stats.HEIGHT_HITS.sum();
@@ -299,9 +301,9 @@ final class FeatureTests {
         for (int i = 0; i < 10_000; i++) {
             int x = random.nextInt(200_000) - 100_000, z = random.nextInt(200_000) - 100_000;
             Heightmap.Types type = types[i % types.length];
-            Heights.bypass(() -> uncached[0] = generator.getBaseHeight(x, z, type, height, randomState));
-            int first = generator.getBaseHeight(x, z, type, height, randomState);
-            int second = generator.getBaseHeight(x, z, type, height, randomState);
+            Heights.bypass(() -> uncached[0] = generator.getFirstFreeHeight(x, z, type, height, randomState));
+            int first = generator.getFirstFreeHeight(x, z, type, height, randomState);
+            int second = generator.getFirstFreeHeight(x, z, type, height, randomState);
             if (first != uncached[0] || second != uncached[0])
                 helper.fail("column " + x + "," + z + " " + type + ": uncached " + uncached[0] + ", cached " + first + "/" + second);
         }
@@ -340,6 +342,16 @@ final class FeatureTests {
         });
     }
 
+    /** The lookahead skips chunks the game has already saved: it has to read the saved chunk's status the way the game writes it. */
+    static void lookaheadSkipsSaved(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos here = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
+        level.getChunkSource().save(true);
+        if (!Lookahead.savedWithStarts(level, here)) helper.fail("a saved chunk isn't seen as saved");
+        if (Lookahead.savedWithStarts(level, new ChunkPos(900_021, 900_023))) helper.fail("a chunk that never existed counts as saved");
+        helper.succeed();
+    }
+
     private static void removePlayer(GameTestHelper helper, ServerPlayer player) {
         var list = helper.getLevel().getServer().getPlayerList();
         if (list.getPlayer(player.getUUID()) != null) list.remove(player);
@@ -371,6 +383,13 @@ final class FeatureTests {
                 helper.fail("a trusted package still counts as modded terrain");
             }
             if (VanillaTerrain.foreignDensityFunction(generator, List.of("com.panda.other.")) == null) helper.fail("an unrelated trusted package let modded terrain through");
+            // The aquifers' fluids decide heights too: a foreign function only there counts as well
+            Aquifer.Config aquifers = settings.value().aquifers().orElseThrow();
+            Aquifer.Config moddedAquifers = withComponent(aquifers, "barrierNoise", new ForeignDensity(DensityFunctions.zero()));
+            NoiseGeneratorSettings aquiferSettings = withComponent(settings.value(), "aquifers", Optional.of(moddedAquifers));
+            if (VanillaTerrain.is(new NoiseBasedChunkGenerator(biomes, Holder.direct(aquiferSettings)))) {
+                helper.fail("aquifers with a mod-made density function count as vanilla");
+            }
         } catch (ReflectiveOperationException e) {
             helper.fail("couldn't build the modded router: " + e);
         }
@@ -393,7 +412,7 @@ final class FeatureTests {
             }
 
             @Override
-            public net.minecraft.world.level.biome.BiomeResolver createResolver(net.minecraft.world.level.biome.Climate.Sampler sampler) {
+            public net.minecraft.world.level.biome.NoiseBiomeResolver createResolver(net.minecraft.world.level.biome.Climate.Sampler sampler) {
                 return biomes.createResolver(sampler);
             }
         };
@@ -548,7 +567,8 @@ final class FeatureTests {
                 .getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
         NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(biomes, settings);
         long seed = 20261105L;
-        RandomState randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings.value());
+        RandomState randomState = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, generator,
+                LevelHeightAccessor.create(-64, 384));
         ChunkGeneratorStructureState state = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed);
         Coordinator.Probe probe = Coordinator.probe(new StructOptConfig(), state, generator, seed);
         if (probe.setCount() < 5) helper.fail("only " + probe.setCount() + " structure sets on the overworld generator");
@@ -570,7 +590,7 @@ final class FeatureTests {
         MinecraftServer server = helper.getLevel().getServer();
         CommandSourceStack source = server.createCommandSourceStack().withSuppressedOutput();
         try {
-            return server.getCommands().getDispatcher().execute(command, source);
+            return server.getCommands().parseBox().parse(command, ParseContext.of(source)).unpack().executeAll(source, (context, success, result) -> {});
         } catch (CommandSyntaxException e) {
             helper.fail("/" + command + ": " + e.getMessage());
             return 0;

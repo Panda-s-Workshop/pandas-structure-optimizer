@@ -5,7 +5,7 @@ import com.panda.structopt.stats.Timing;
 import java.util.function.IntSupplier;
 
 /**
- * 3.7, a bounded per-dimension cache of terrain height answers ({@code getBaseHeight}), keyed by column and heightmap type. It is
+ * 3.7, a bounded per-dimension cache of terrain height answers ({@code getFirstFreeHeight}), keyed by column and heightmap type. It is
  * direct-mapped: each column hashes to one slot, a newer answer replaces the older one, and a slot is one immutable object, so
  * readers never see half an entry. It belongs to one random state and height range; any other call bypasses it.
  */

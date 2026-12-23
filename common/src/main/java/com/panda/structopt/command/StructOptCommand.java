@@ -10,6 +10,7 @@ import com.panda.structopt.template.CacheBuilder;
 import com.panda.structopt.template.TemplateCache;
 import java.io.IOException;
 import java.util.List;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -26,14 +27,14 @@ public final class StructOptCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("structopt")
                 .then(Commands.literal("stats")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .executes(StructOptCommand::stats))
                 .then(Commands.literal("cache")
-                        .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                         .then(Commands.literal("clear").executes(StructOptCommand::clear))
                         .then(Commands.literal("rebuild").executes(StructOptCommand::rebuild)))
                 .then(Commands.literal("coordinator")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("status").executes(StructOptCommand::coordinator))));
     }
 

@@ -1,6 +1,6 @@
 # How Panda's Structure Optimizer works
 
-Minecraft 26.3, NeoForge 26.3.0.89 and Fabric (Fabric API 0.161.0). All code is in `common/`; the loader folders only
+Minecraft 26.4.1, NeoForge 26.4.1.5-beta and Fabric (Fabric API 0.170.1). All code is in `common/`; the loader folders only
 forward events.
 
 Every speed-up reuses or precomputes something vanilla computes anyway, so a seed generates the same structures with the
@@ -48,12 +48,12 @@ working.
 
 ### Shared structure-start results
 
-- The result of each structure attempt inside `ChunkGenerator.tryGenerateStructure` is kept for the session. A success is
+- The result of each structure attempt inside `StructureSet.tryGenerateStructure` is kept for the session. A success is
   kept as the start's NBT, exactly as a chunk saves it; a failure is kept as a marker.
 - A second request with the same inputs gets a new start loaded from that NBT, so two chunks never share pieces or
   reference counts.
-- The key is every input that can change the result: dimension, structure, chunk, seed, reference count, generator,
-  random state and height range.
+- The key is every input that can change the result: dimension, structure, chunk, seed, generator, random state
+  and height range. The game sets a chunk's own reference count on the start afterwards.
 - The size is capped at `startCacheMaxMegabytes`; the least recently used results go first.
 
 ### Starts computed ahead of the players
@@ -68,7 +68,7 @@ working.
   the chunk the player is in, so where in that chunk the player stands counts. A turning player gets a new scan on the next
   cycle.
 - Only on terrain built from Minecraft's own code: the generator and biome source classes and every density function of the
-  noise router (followed through sums, splines and registry references), data pack terrain included. A terrain mod's own
+  noise router and the aquifers (followed through sums, splines and registry references), data pack terrain included. A terrain mod's own
   types may answer heights differently on another thread, and a start computed ahead would then not be the one the chunk
   worker computes. On such a world (UltraTerraForged, for one) the mod logs it once and computes nothing ahead.
   A terrain mod known to give the same heights on every thread can be trusted with `terrainTrustedPackages` (class name
@@ -92,7 +92,7 @@ working.
 
 ### Height cache
 
-Terrain-height answers of the vanilla noise generator (`getBaseHeight`) are kept in a fixed-size cache per dimension,
+Terrain-height answers of the vanilla noise generator (`getFirstFreeHeight`) are kept in a fixed-size cache per dimension,
 keyed by column and heightmap type. It is on only for generator types in `heightCacheGenerators`, and only on terrain
 built from Minecraft's own code (the same rule as for starts computed ahead). These must return the same answer
 for the same column; only `minecraft:noise` is listed.

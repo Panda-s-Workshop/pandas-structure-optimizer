@@ -21,7 +21,7 @@ public final class TemplateNbt {
         BitSet jigsaws = new BitSet();
         for (int i = 0; i < palette.size(); i++) {
             CompoundTag state = palette.getCompoundOrEmpty(i);
-            // 26.3 writes a palette state as {id, properties}; older data versions as {Name, Properties}
+            // 26.3 and later write a palette state as {id, properties}; older data versions as {Name, Properties}
             if (JIGSAW.equals(state.getStringOr("id", state.getStringOr("Name", "")))) jigsaws.set(i);
         }
         if (jigsaws.isEmpty()) return List.of();

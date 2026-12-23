@@ -2,7 +2,6 @@ package com.panda.structopt.height;
 
 import com.panda.structopt.StructOpt;
 import com.panda.structopt.config.StructOptConfig;
-import java.lang.reflect.RecordComponent;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -12,15 +11,15 @@ import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Whether a generator's terrain is built only from Minecraft's own code: its generator and biome source classes and every density
- * function of its noise router. Those are pure: the same column gives the
- * same height on any thread, at any time. A noise generator whose router contains a mod's own density function types (a terrain
+ * function of its noise router and aquifers (their fluids are part of the terrain's height). Those are pure: the same column gives the
+ * same height on any thread, at any time. A noise generator whose settings contain a mod's own density function types (a terrain
  * mod such as UltraTerraForged) may not be: on the bench, starts computed ahead on the mod's threads came out 1-2 blocks higher
  * or lower than the chunk worker's. Starts computed ahead and the height cache are only used where this is true. Data pack
  * terrain built from vanilla types (Terralith, for one) counts as vanilla. A terrain mod known to be pure can be trusted by the
@@ -47,7 +46,7 @@ public final class VanillaTerrain {
 
     /**
      * The class name of the first piece of terrain code outside Minecraft's own (the generator, its biome source, or a density
-     * function of its router), or null when there is none.
+     * function of its router or aquifers), or null when there is none.
      */
     public static @Nullable String foreignDensityFunction(ChunkGenerator generator, List<String> trusted) {
         Predicate<Object> minecraft = o -> {
@@ -60,7 +59,7 @@ public final class VanillaTerrain {
         if (!minecraft.test(generator)) return generator.getClass().getName();
         if (!minecraft.test(generator.getBiomeSource())) return generator.getBiomeSource().getClass().getName();
         if (!(generator instanceof NoiseBasedChunkGenerator noise)) return null; // flat, debug
-        NoiseRouter router = noise.generatorSettings().value().noiseRouter();
+        NoiseGeneratorSettings settings = noise.generatorSettings().value();
         Set<DensityFunction> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         String[] found = new String[1];
         DfRewriteRule visit = new DfRewriteRule() {
@@ -76,11 +75,10 @@ public final class VanillaTerrain {
             }
         };
         try {
-            for (RecordComponent c : NoiseRouter.class.getRecordComponents()) {
-                if (DensityFunction.class.isAssignableFrom(c.getType())) visit.rewrite((DensityFunction) c.getAccessor().invoke(router));
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return "unreadable router (" + e + ")";
+            settings.noiseRouter().rewrite(visit);
+            settings.aquifers().ifPresent(aquifers -> aquifers.rewrite(visit));
+        } catch (RuntimeException e) {
+            return "unreadable density functions (" + e + ")";
         }
         return found[0];
     }
