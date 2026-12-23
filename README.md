@@ -8,10 +8,13 @@ Download it from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/panda
 [GitHub releases](https://github.com/Panda-s-Workshop/pandas-structure-optimizer/releases). Modpack makers: use the
 CurseForge download.
 
-Structures generate several times faster in big modpacks, and the world stays the same. Most of the time a pack spends
-on structures goes into upgrading structure templates to the current game version, every session again, and into
-working out the same structure starts more than once. This mod keeps what it has already worked out and computes the
-rest before the chunks are needed. It needs no datapack changes, and it runs with and without C2ME.
+Less structure work in big modpacks, and the world stays the same. Most of the time a pack spends on structures goes
+into upgrading structure templates to the current game version, every session again, and into working out the same
+structure starts more than once. This mod keeps what it has already worked out and computes the rest before the chunks
+are needed. It needs no datapack changes, and it runs with and without C2ME.
+
+The 26.4.1 version is a beta. Not tested on it: UltraTerraForged, Repurposed Structures, and speed (the measurements in
+`docs/CONTRACT.md` are from Minecraft 26.3). For Minecraft 26.3, use 0.1.1-beta.1.
 
 ## What it does
 

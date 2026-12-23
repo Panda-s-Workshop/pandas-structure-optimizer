@@ -67,7 +67,7 @@ jobs:
           curseforge-token: ${{ env.CURSEFORGE_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           github-tag: v${{ steps.version.outputs.version }}
-          github-generate-changelog: true
+          changelog-file: docs/RELEASE_NOTES.md
           files: neoforge/build/libs/pandas_structure_optimizer-${{ steps.version.outputs.version }}-neoforge.jar
           name: Panda's Structure Optimizer ${{ steps.version.outputs.version }} (NeoForge)
           version: ${{ steps.version.outputs.version }}+neoforge
@@ -83,7 +83,7 @@ jobs:
           curseforge-token: ${{ env.CURSEFORGE_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           github-tag: v${{ steps.version.outputs.version }}
-          github-generate-changelog: true
+          changelog-file: docs/RELEASE_NOTES.md
           files: fabric/build/libs/pandas_structure_optimizer-${{ steps.version.outputs.version }}-fabric.jar
           name: Panda's Structure Optimizer ${{ steps.version.outputs.version }} (Fabric)
           version: ${{ steps.version.outputs.version }}+fabric

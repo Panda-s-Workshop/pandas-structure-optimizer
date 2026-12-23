@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,11 +33,20 @@ class SingleFlightTest {
             }));
             assertTrue(inside.await(5, TimeUnit.SECONDS));
             List<Future<Integer>> others = new ArrayList<>();
-            for (int i = 0; i < 7; i++) others.add(pool.submit(() -> flight.run("t", () -> {
-                runs.incrementAndGet();
-                return -1;
-            })));
-            Thread.sleep(100);
+            Queue<Thread> callers = new ConcurrentLinkedQueue<>();
+            for (int i = 0; i < 7; i++) others.add(pool.submit(() -> {
+                callers.add(Thread.currentThread());
+                return flight.run("t", () -> {
+                    runs.incrementAndGet();
+                    return -1;
+                });
+            }));
+            // a caller that arrives after the first result is allowed to compute again, so all seven have to be waiting first
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+            while (callers.size() < 7 || !callers.stream().allMatch(t -> t.getState() == Thread.State.WAITING)) {
+                assertTrue(System.nanoTime() < deadline, "the other callers never waited for the first one");
+                Thread.sleep(1);
+            }
             release.countDown();
             assertEquals(42, first.get(5, TimeUnit.SECONDS));
             for (Future<Integer> f : others) assertEquals(42, f.get(5, TimeUnit.SECONDS));
